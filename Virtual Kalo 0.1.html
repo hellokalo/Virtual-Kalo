@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Virtual Kalo — Postal Testing Helper</title>
+<style>
+  :root{
+    --ink:#1D2B4F;
+    --postbox:#C8443C;
+    --postbox-dark:#A8362F;
+    --paper:#F6F1E7;
+    --paper-dark:#ECE3D2;
+    --sage:#6E8C72;
+    --slate:#5C6470;
+    --gold:#C8943C;
+    --display: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+    --body: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--body);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .screen{
+    display:none;
+    min-height:100vh;
+    width:100%;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    padding:32px 20px 56px;
+  }
+  .screen.active{display:flex;}
+
+  /* ---------- Postmark badge (signature element) ---------- */
+  .postmark{
+    --size:128px;
+    width:var(--size);
+    height:var(--size);
+    border-radius:50%;
+    border:3px dashed var(--ink);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+    flex-shrink:0;
+  }
+  .postmark::before{
+    content:"";
+    position:absolute;
+    inset:10px;
+    border-radius:50%;
+    border:1px solid var(--ink);
+    opacity:.55;
+  }
+  .postmark-text{
+    font-family:var(--display);
+    font-weight:700;
+    letter-spacing:.04em;
+    text-align:center;
+    line-height:1.15;
+  }
+  .postmark .vk{font-size:1.9em;}
+  .postmark .sub{
+    display:block;
+    font-family:var(--body);
+    font-size:.32em;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:var(--postbox);
+    font-weight:700;
+    margin-top:2px;
+  }
+  .badge-small{
+    --size:56px;
+    cursor:pointer;
+    transition:transform .15s ease;
+  }
+  .badge-small:hover{transform:scale(1.06);}
+  .badge-small::before{display:none;}
+  .badge-small .vk{font-size:1.5em;}
+  .badge-small .sub{display:none;}
+
+  /* ---------- Splash ---------- */
+  #splash .bubble{
+    max-width:480px;
+    background:#fff;
+    border:1px solid var(--paper-dark);
+    border-radius:14px;
+    padding:22px 26px;
+    margin-top:28px;
+    font-size:1.05rem;
+    line-height:1.55;
+    box-shadow:0 1px 0 rgba(0,0,0,.04);
+    position:relative;
+  }
+  #splash .bubble::before{
+    content:"";
+    position:absolute;
+    top:-9px; left:38px;
+    width:18px;height:18px;
+    background:#fff;
+    border-left:1px solid var(--paper-dark);
+    border-top:1px solid var(--paper-dark);
+    transform:rotate(45deg);
+  }
+  #splash h1{
+    font-family:var(--display);
+    font-size:1.5rem;
+    margin:22px 0 0;
+    letter-spacing:.01em;
+  }
+
+  /* ---------- Buttons ---------- */
+  .btn{
+    font-family:var(--body);
+    font-weight:600;
+    font-size:1rem;
+    border:none;
+    border-radius:8px;
+    padding:13px 28px;
+    cursor:pointer;
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:focus-visible{outline:3px solid var(--gold); outline-offset:2px;}
+  .btn-primary{
+    background:var(--postbox);
+    color:#fff;
+    box-shadow:0 2px 0 var(--postbox-dark);
+  }
+  .btn-primary:hover{transform:translateY(-1px); box-shadow:0 3px 0 var(--postbox-dark);}
+  .btn-primary:active{transform:translateY(1px); box-shadow:0 1px 0 var(--postbox-dark);}
+  .btn-ghost{
+    background:transparent;
+    color:var(--ink);
+    border:1.5px solid var(--ink);
+  }
+  .btn-ghost:hover{background:var(--ink); color:#fff;}
+  .btn-ghost:disabled{opacity:.35; cursor:not-allowed;}
+  .btn-ghost:disabled:hover{background:transparent; color:var(--ink);}
+  .btn-row{display:flex; gap:12px; margin-top:30px;}
+
+  /* ---------- Menu ---------- */
+  .topbar{
+    width:100%;
+    max-width:760px;
+    display:flex;
+    align-items:center;
+    gap:14px;
+    margin-bottom:18px;
+  }
+  .topbar h2{
+    font-family:var(--display);
+    font-size:1.3rem;
+    margin:0;
+  }
+  .topbar .eyebrow{
+    display:block;
+    font-size:.7rem;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--postbox);
+    font-weight:700;
+    margin-bottom:2px;
+  }
+  #menu .intro{
+    max-width:760px;
+    width:100%;
+    color:var(--slate);
+    margin-bottom:8px;
+    font-size:.97rem;
+  }
+  .cards{
+    width:100%;
+    max-width:760px;
+    display:grid;
+    grid-template-columns:1fr;
+    gap:16px;
+    margin-top:14px;
+  }
+  @media(min-width:640px){
+    .cards{grid-template-columns:1fr 1fr;}
+  }
+  .card{
+    background:#fff;
+    border-radius:10px;
+    padding:20px 20px 22px;
+    text-align:left;
+    cursor:pointer;
+    position:relative;
+    border:1px solid var(--paper-dark);
+    transition:transform .14s ease, box-shadow .14s ease;
+  }
+  .card::before, .card::after{
+    content:"";
+    position:absolute;
+    left:0; right:0;
+    height:10px;
+    background-image:radial-gradient(circle, var(--paper) 2.6px, transparent 2.8px);
+    background-size:14px 14px;
+    background-position:0 -7px;
+  }
+  .card::before{top:-1px;}
+  .card::after{bottom:-1px; transform:rotate(180deg);}
+  .card:hover{transform:translateY(-2px); box-shadow:0 8px 18px rgba(29,43,79,.10);}
+  .card:focus-visible{outline:3px solid var(--gold); outline-offset:2px;}
+  .card .tag{
+    display:inline-block;
+    font-size:.68rem;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    font-weight:700;
+    padding:3px 9px;
+    border-radius:20px;
+    margin-bottom:10px;
+  }
+  .tag.patients{background:#EFE7F4; color:#6A4E8C;}
+  .tag.clinicians{background:#E3EEEA; color:var(--sage);}
+  .tag.hcsw{background:#FBE9E6; color:var(--postbox);}
+  .card h3{
+    font-family:var(--display);
+    margin:0 0 6px;
+    font-size:1.12rem;
+    line-height:1.3;
+  }
+  .card .arrow{
+    margin-top:10px;
+    font-weight:700;
+    color:var(--postbox);
+    font-size:.9rem;
+  }
+
+  /* ---------- Topic / steps ---------- */
+  #topic{align-items:stretch;}
+  .topic-header{
+    width:100%;
+    max-width:680px;
+    margin:0 auto 6px;
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:14px;
+  }
+  .topic-header h2{
+    font-family:var(--display);
+    font-size:1.35rem;
+    margin:0 0 4px;
+  }
+  .step-wrap{
+    width:100%;
+    max-width:680px;
+    margin:18px auto 0;
+    background:#fff;
+    border:1px solid var(--paper-dark);
+    border-radius:14px;
+    padding:30px 30px 26px;
+    position:relative;
+  }
+  .step-eyebrow{
+    font-size:.74rem;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--postbox);
+    font-weight:700;
+    margin:0 0 8px;
+  }
+  .step-wrap h3{
+    font-family:var(--display);
+    font-size:1.4rem;
+    margin:0 0 12px;
+    line-height:1.3;
+  }
+  .step-wrap p{
+    font-size:1.02rem;
+    line-height:1.6;
+    margin:0;
+    color:#28324f;
+  }
+  .step-image{
+    max-width:100%;
+    height:auto;
+    margin-top:20px;
+    border-radius:10px;
+    display:block;
+  }
+  .draft-tag{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    margin-top:18px;
+    font-size:.74rem;
+    letter-spacing:.04em;
+    color:var(--postbox-dark);
+    background:#FBE9E6;
+    border:1px dashed var(--postbox);
+    border-radius:20px;
+    padding:5px 12px;
+    font-weight:600;
+  }
+  .dots{
+    display:flex;
+    gap:7px;
+    justify-content:center;
+    margin:22px 0 0;
+  }
+  .dot{
+    width:9px; height:9px;
+    border-radius:50%;
+    background:var(--paper-dark);
+    border:1px solid #d8cdb6;
+    transition:background .15s ease;
+  }
+  .dot.done{background:var(--sage); border-color:var(--sage);}
+  .dot.current{background:var(--postbox); border-color:var(--postbox);}
+  .step-nav{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    max-width:680px;
+    width:100%;
+    margin:22px auto 0;
+  }
+  .step-count{
+    font-size:.85rem;
+    color:var(--slate);
+    font-weight:600;
+  }
+  .finish-box{
+    text-align:center;
+    margin-top:6px;
+  }
+
+  .home-link{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:none;
+    border:none;
+    cursor:pointer;
+    font-family:var(--body);
+    font-size:.85rem;
+    font-weight:600;
+    color:var(--ink);
+    padding:6px 0;
+  }
+  .home-link:hover{color:var(--postbox);}
+
+  footer{
+    margin-top:34px;
+    font-size:.75rem;
+    color:var(--slate);
+    text-align:center;
+    max-width:680px;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;}
+  }
+</style>
+</head>
+<body>
+
+  <!-- ===================== SPLASH ===================== -->
+  <section id="splash" class="screen active">
+    <div class="postmark">
+      <div class="postmark-text"><span class="vk">VK</span><span class="sub">Virtual Kalo</span></div>
+    </div>
+    <h1>Hi, I'm Virtual Kalo 👋</h1>
+    <div class="bubble">
+      Real Kalo is busy organising a cupboard somewhere, so I'm here to help you do postal.
+      Click Start and I'll walk you through it, step by step.
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="showScreen('menu')">Start →</button>
+    </div>
+  </section>
+
+  <!-- ===================== MENU ===================== -->
+  <section id="menu" class="screen">
+    <div class="topbar">
+      <div class="postmark badge-small" onclick="showScreen('splash')" title="Back to start">
+        <div class="postmark-text"><span class="vk">VK</span><span class="sub">Home</span></div>
+      </div>
+      <div>
+        <span class="eyebrow">Virtual Kalo</span>
+        <h2>What do you need help with?</h2>
+      </div>
+    </div>
+    <p class="intro">Pick a task you wish to focus on.</p>
+    <div class="cards" id="cardGrid"></div>
+  </section>
+
+  <!-- ===================== TOPIC / STEPS ===================== -->
+  <section id="topic" class="screen">
+    <div class="topic-header">
+      <div style="display:flex; gap:14px; align-items:flex-start;">
+        <div class="postmark badge-small" onclick="showScreen('menu')" title="Back to menu">
+          <div class="postmark-text"><span class="vk">VK</span><span class="sub">Menu</span></div>
+        </div>
+        <div>
+          <span class="eyebrow" id="topicTag"></span>
+          <h2 id="topicTitle"></h2>
+        </div>
+      </div>
+      <button class="home-link" onclick="showScreen('menu')">← All topics</button>
+    </div>
+
+    <div class="step-wrap">
+      <p class="step-eyebrow" id="stepEyebrow"></p>
+      <h3 id="stepTitle"></h3>
+      <p id="stepBody"></p>
+    </div>
+
+    <div class="dots" id="dots"></div>
+
+    <div class="step-nav">
+      <button class="btn btn-ghost" id="prevBtn" onclick="goStep(-1)">← Back</button>
+      <span class="step-count" id="stepCount"></span>
+      <button class="btn btn-primary" id="nextBtn" onclick="goStep(1)">Next →</button>
+    </div>
+
+    <div class="finish-box" id="finishBox" style="display:none;">
+      <button class="btn btn-primary" onclick="showScreen('menu')">Done — back to all topics</button>
+    </div>
+  </section>
+
+<script>
+// ===================================================================
+// EDIT YOUR CONTENT HERE. Each topic has a title, an audience tag,
+// and a list of steps. Each step has a short "title" and a longer
+// "text". Replace the placeholder text below with your real steps —
+// the rest of the app (buttons, progress dots, navigation) just works.
+// ===================================================================
+const topics = {
+  request: {
+    tag: "For Clinicians",
+    tagClass: "clinicians",
+    title: "Request a postal kit (to be sent to patient)",
+    steps: [
+      { title: "Let's get started!", text: ["This guide is for clinicians looking to request a postal testing kit for a patient. Postal Testing can be used for routine STI testing & Test-of-Cures (TOCs) for Chlamydia and Gonorrhea.", "The service cannot be used to test for BBV (Blood-borne viruses) like HIV or Syphilis."] },
+      { title: "Step 1", text: "Select the patient as “current patient” on NaSH." },
+      { title: "Step 2 - Order Tests", text: ["Navigate to the “Patient Records” tab and on the drop down menu select “Patient Order”.", "In the left side bar under Orders, expand the subsection “SSK” by clicking the plus icon.", " You will see the full list of avaliable tests."] },
+      { title: "Step 3 - Adding a comment", text: ["Click on the appropriate test, and then press “Add to Tray” ", "Once it is added to the tray, press the three dots (…) under Comment and write a clear request for the support worker who will look at the tracker and process your request, for example: “Please send out a rectal swab”.", "Then click Submit."], image: "images/nash-screen.png"},
+      { title: "Step 4 - Record in Clinical Notes", text: "Record in clinical notes which kit was ordered and that you are requesting it to be sent out. "},
+      { title: "Step 5 - Create Appointment", text: ["If the kit is a TOC, instruct the patient when to take it and create an appointment on SC SHA Virtual 1 week after the date the test is to be taken."] },
+      { title: "Well Done", text: "You have successfully submitted your request! A support worker will send a postal kit to the patient." },
+    ]
+  },
+  handIn: {
+    tag: "For Clinicians",
+    tagClass: "clinicians",
+    title: "Hand out a Postal Kit",
+    steps: [
+      { title: "Let's get started!", text: "This guide is for clinicians who are looking to hand out a postal testing kit to a patient, in person." },
+      { title: "Disclaimer", text: ["Assembled postal testing kits are only available in Sandyford Central's staff base. If you are in a hub, please refer to the module on requesting a postal kit or consider a NAAT drop off.", "IMPORTANT: Use the made up kits in staff base instead of grabbing kits from the postal room, as the ones kept there may not have postage stamps or the lab address printed on them."] },
+      { title: "Step 1 - Choose the kit", text: "Choose the type of kit (A, B, C or custom) and check it has a lab address label and postage stamp adhered to the box:" },
+      { title: "Step 2 - Print NaSH Labels", text: "Print and adhere NaSH labels to the NAAT bottles and virology request form." },
+      { title: "Step 3 - Put kit in courier bag", text: "Put kit in it's accompanying courier bag which should also contain the instructions leaflet and relevant additional leaflets (based on kit type; example: vaginal)." },
+      { title: "Step 4 - Hand the postal kit", text: "Hand the postal kit to the patient. Instruct them to follow the instructions carefully, and what date to take the test. They must also write the date they take the test on the virology form before posting it back." },
+      { title: "Step 5 - Order the tests", text: "Order the tests on NaSH by navigating to the “Patient Records” tab and select “Patient Order”. In the left side bar under Orders, is the subsection “SSK”. Exand it by pressing the plus icon. Click on the appropriate test, select “Add to Tray." },
+      { title: "Step 6 - Adding a comment", text: ["Once it is added to the tray, press the three dots (…) under Comment and write a clear comment saying the kit has been handed in, for example: “Kit B handed to patient”.", "Then click Submit.", "IMPORTANT: Failure to add this comment will result in a duplicate kit being sent to the patient."], image: "images/nash-screen.png" },
+      { title: "Step 7 - Record in clinical notes", text: "Record on clinical notes which test kit you provided and make sure it is clear that a kit has been handed out." },
+      { title: "Step 8 - Create appointment", text: ["If the kit is a TOC, instruct the patient when to take it and create an appointment on SC SHA Virtual 1 week after the date the test is to be taken."] },
+      { title: "Well Done", text: "You have successfully handed out a postal kit to the patient!" }
+    ]
+  },
+  makeUp: {
+    tag: "For HCSW",
+    tagClass: "hcsw",
+    title: "Make up postal kits",
+    steps: [
+      { title: "Let's get started!", text: ["There are 3 postal kit types we keep made to speed up the process of posting kits." , "In addition to these three kits we can also produce custom kits, although due to the nature of the custom kits we do not keep any made up.", "The three most common ones are kits A (urine sample), B (vaginal swab), C (urine sample, throat swab and rectal swab). "] },
+      { title: "Kit A - Urine Sample", text: ["To make Kit A, gather the following items:", "Postage bag (containing the general instructions and instructions for urine sample), Box, Specimen bag, Absorbent pad, 1x NAAT bottle, Pipette, Security Seal, Urine pot, Results card and Virology form with Urine ticked."] },
+      { title: "Kit B - Vaginal Swab", text: ["To make Kit B, gather the following items:", "Postage bag (containing the general instructions and instructions for vaginal sample), Box, Specimen bag, Absorbent pad, 1x NAAT bottle, 1x Swab, Security Seal, Results card and Virology form with Vaginal sample ticked."] },
+      { title: "Kit C - Throat, Rectal & Urine Samples", text: ["To make Kit C, gather the following items:", "Postage bag (containing the general instructions and instructions for throat, rectal & urine samples), Box, Specimen bag, Absorbent pad, 3x NAAT bottle, 2x Swab, Urine pot, Pipette,  Security Seal, Results card and Virology form with throat, rectal and urine ticked."] },
+      { title: "Custom Kit", text: ["Occasionally we will be asked to send out a custom kit, like a kit D or only one swab (for example: rectal). Because this is a farely rare occurance we do not keep these kits made up.", "You can make a custom kit on the spot but it needs the following essentials, in addition to the requested test: Postage bag with relevant instruction leaflets, Box, Specimen Bag, Absorbent pad, Security Seal, Results Card and Virology Form (ticked to match the required test)"] },
+      { title: "Courier Bags", text: ["Next to each type of kit we keep courier bags with instruction leaflets pre-inserted into them. Each kit type has different instructions. They are as follows:", "Kit A - General Instructions & Urine Leaflet", "Kit B - General Instructions & Vaginal Leaflet", "Kit C - General Instructions, Urine Leaflet, Throat Leaflet & Rectal Leaflet"] },
+      { title: "Well done!", text: "You now know how to make up kits for the postal room." }
+    ]
+  },
+  nash: {
+    tag: "For HCSW",
+    tagClass: "hcsw",
+    title: "Postal testing on NaSH & sending kits",
+    steps: [
+      { title: "Welcome", text: ["This guide is intended for support workers who are tasked with doing a postal clinic. It will walk you through the following:", "Adding the clinic to NaSH,", "Using the postal Tracker", "How to distinguish between a standard postal test request, requsts for kits for collection and clinician-requested kits,", "Checking whether patients are elligable for at-home testing,", "Processing and completing postal kits."] },
+      { title: "Get set up", text: ["Start by adding the SC GGC SSK Orders clinic on Appointment Scheduler.", "Then open the Tracker by going to the main NaSH window and under the Trackers tab hover over SSK and click Self-Sample Kits Tracker", "Notice: if you cannot see the SSK submenu you need to phone IT on 38159 and ask them to add it for you."] }, 
+      { title: "Check if patients are eligible - Catchment", text: ["Before you begin sending out kits, it is always a good idea to check the list of requests on the tracker for any inapropriate requests.", "First begin by checking all the addresses. They must all be in the Greater Glasgow and Clyde catchment area. If you are not sure if a postcode is in the catchment area, you can check on the following website:", "https://findthatpostcode.uk", "If they do not meet this requirement, on the tracker on the right hand side under Actions select the hamburger menu (≡), then Update Status and then Cancelled. This will also cancel their appointment on the Appointment Scheduler, but you must refresh it to see the updated appointment.", "You must also text the patient to let them know their kit has been cancelled due to them not being in our catchment. Virtual Kalo has a guide on how to texting patients if you have never done it before."] },
+      { title: "Next, let's send some kits.", text: ["Start from the top of the tracker by picking a patient. You can click on their name on the tracker to select the as current patient.", "On Appointment Scheduler, find the same patient and mark them as Attended. Beware that they might be on a different date or not in the same order as the tracker."] },
+      { title: "Check if patient has had a recent postal kit", text: ["Now you have to check NaSH to see if the patient has received a postal kit within the last three month. We only allow one kit per patient in that time frame.", "You do this by checking the main NaSH window, expanding the right side bar and looking at the Appointments. If you see SC GGC SSK Order twice in the last three months, they have had one sent out previously.", "If this is a kit requested by a clinician, this rule does not apply and you can still send them a kit.", "If they have requested their current and previous kits, you need to cancel their kit and text them to let them know."] },
+      { title: "Package the kit", text: "Prepare the outgoing package — correct address, correct postage. [Replace with the real packaging steps.]" },
+      { title: "Send it", text: "Send the kit via the correct mail stream for postal testing. [Replace with the real mail stream/process.]" },
+      { title: "Confirm on NaSH", text: "Go back into NaSH and confirm/file that the kit has been sent. [Replace with the exact confirmation step.]" }
+    ]
+  },
+  printLabels: {
+    tag: "For HCSW",
+    tagClass: "hcsw",
+    title: "Print Lab Address Labels",
+    steps: [
+      { title: "Get ready to print", text: "Open your lab label template and confirm the correct patient and lab details before printing." }
+    ]
+  },
+  printForms: {
+    tag: "For HCSW",
+    tagClass: "hcsw",
+    title: "Print Virology Request Forms",
+    steps: [
+      { title: "Prepare the request form", text: "Open the virology request form template and verify the patient's details and required tests before printing." }
+    ]
+  },
+  printPostage: {
+    tag: "For HCSW",
+    tagClass: "hcsw",
+    title: "Print postage labels (Guide to Franking)",
+    steps: [
+      { title: "Prepare postage labels", text: "Select the correct franking label template and verify mailing details before printing." }
+    ]
+  },
+  supplies: {
+    tag: "For HCSW",
+    tagClass: "hcsw",
+    title: "Ordering supplies for the postal room",
+    steps: [
+      { title: "Check stock levels", text: "Go through the postal room and check what's currently in stock. [Replace with your real stock-check method, e.g. a checklist or par levels.]" },
+      { title: "Identify what's low", text: "Note down anything that's low or out of stock against your minimum levels. [Replace with your actual minimum stock thresholds.]" },
+      { title: "Place the order", text: "Complete the order using your usual ordering system or form. [Replace with the exact ordering system/steps.]" },
+      { title: "Submit it", text: "Send the order to the supplier or procurement team. [Replace with the real submission route.]" },
+      { title: "Log it", text: "Note that the order's been placed and when it's expected, so it can be followed up if it's late. [Replace with your real logging step.]" }
+    ]
+  }
+};
+
+let currentTopic = null;
+let currentStep = 0;
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+function buildMenu(){
+  const grid = document.getElementById('cardGrid');
+  grid.innerHTML = '';
+  Object.entries(topics).forEach(([key, t]) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.tabIndex = 0;
+    card.setAttribute('role','button');
+    card.innerHTML = `
+      <span class="tag ${t.tagClass}">${t.tag}</span>
+      <h3>${t.title}</h3>
+    `;
+    card.addEventListener('click', () => openTopic(key));
+    card.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openTopic(key); } });
+    grid.appendChild(card);
+  });
+}
+
+function openTopic(key){
+  currentTopic = key;
+  currentStep = 0;
+  const t = topics[key];
+  document.getElementById('topicTag').textContent = t.tag;
+  document.getElementById('topicTitle').textContent = t.title;
+  renderStep();
+  showScreen('topic');
+}
+
+function renderStep(){
+  const t = topics[currentTopic];
+  const step = t.steps[currentStep];
+  document.getElementById('stepEyebrow').textContent = '';
+  document.getElementById('stepTitle').textContent = step.title;
+
+  const bodyEl = document.getElementById('stepBody');
+  if (Array.isArray(step.text)) {
+    bodyEl.innerHTML = step.text
+      .map(text => text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+      )
+      .join('<br><br>');
+  } else {
+    bodyEl.textContent = step.text;
+  }
+  
+  // Add or remove image if present
+  let img = document.getElementById('stepImage');
+  if(step.image){
+    if(!img){
+      img = document.createElement('img');
+      img.id = 'stepImage';
+      img.className = 'step-image';
+      document.querySelector('.step-wrap').appendChild(img);
+    }
+    img.src = step.image;
+    img.alt = step.title;
+    img.style.display = 'block';
+  } else if(img){
+    img.style.display = 'none';
+  }
+  
+  document.getElementById('stepCount').textContent = `${currentStep + 1} / ${t.steps.length}`;
+
+  // dots
+  const dots = document.getElementById('dots');
+  dots.innerHTML = '';
+  t.steps.forEach((s, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i < currentStep ? ' done' : '') + (i === currentStep ? ' current' : '');
+    dots.appendChild(d);
+  });
+
+  document.getElementById('prevBtn').disabled = currentStep === 0;
+
+  const isLast = currentStep === t.steps.length - 1;
+  document.getElementById('nextBtn').style.display = isLast ? 'none' : 'inline-block';
+  document.getElementById('finishBox').style.display = isLast ? 'block' : 'none';
+}
+
+function goStep(dir){
+  const t = topics[currentTopic];
+  const next = currentStep + dir;
+  if(next < 0 || next >= t.steps.length) return;
+  currentStep = next;
+  renderStep();
+}
+
+document.addEventListener('keydown', (e) => {
+  if(!document.getElementById('topic').classList.contains('active')) return;
+  if(e.key === 'ArrowRight') goStep(1);
+  if(e.key === 'ArrowLeft') goStep(-1);
+});
+
+buildMenu();
+</script>
+</body>
+</html>
